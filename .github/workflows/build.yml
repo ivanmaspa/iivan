@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android:
     name: Build Android APK
@@ -75,3 +78,35 @@ jobs:
           name: IIvan-ios-unsigned-ipa
           path: IIvan-unsigned.ipa
           if-no-files-found: error
+
+  publish-release:
+    name: Publish to GitHub Releases
+    needs: [build-android, build-ios-unsigned]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: IIvan-android-apk
+          path: release-files
+
+      - name: Download Unsigned IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: IIvan-ios-unsigned-ipa
+          path: release-files
+
+      - name: Create or Update Beta Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-beta
+          name: ИИван Beta (APK + IPA)
+          prerelease: true
+          make_latest: true
+          body: |
+            Автоматическая сборка **ИИван (Beta)**:
+            - `app-release.apk` — для Android
+            - `IIvan-unsigned.ipa` — для iPhone (без App Store)
+          files: |
+            release-files/app-release.apk
+            release-files/IIvan-unsigned.ipa
