@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -14,10 +16,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
     defaultConfig {
         applicationId = "com.iivan.app"
         minSdk = 26
@@ -26,7 +24,6 @@ android {
         versionName = flutter.versionName
 
         ndk {
-            // arm64-v8a для современных смартфонов (NEON/dotprod/Vulkan), x86_64 для эмуляторов
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
     }
@@ -44,6 +41,12 @@ android {
             useLegacyPackaging = true
             pickFirsts += listOf("**/libc++_shared.so")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
