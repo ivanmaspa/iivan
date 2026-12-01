@@ -1,0 +1,57 @@
+name: iivan
+description: "ИИван — полностью автономный офлайн AI-ассистент на базе llama.cpp (GGUF + mmproj) с локальным RAG (BM25) и без цензуры."
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # State Management
+  flutter_riverpod: ^2.6.1
+
+  # Local LLM Inference (llama.cpp FFI + Isolates + multimodal mmproj)
+  llama_cpp_dart: ^0.2.0
+  ffi: ^2.1.3
+
+  # Offline Document Parsing (.pdf, .docx, .txt, code)
+  syncfusion_flutter_pdf: ^28.1.33
+  archive: ^4.0.4
+  xml: ^6.5.0
+
+  # Networking & Resumable Downloads (HTTP Range + Hugging Face API)
+  dio: ^5.7.0
+  http: ^1.2.2
+
+  # Local Storage (SQLite chat history & preferences)
+  sqflite: ^2.4.1
+  shared_preferences: ^2.3.5
+  path_provider: ^2.1.5
+  path: ^1.9.1
+
+  # Media, Files & Permissions
+  file_picker: ^8.1.7
+  image_picker: ^1.1.2
+  permission_handler: ^11.3.1
+  device_info_plus: ^11.2.0
+
+  # UI & Markdown
+  cupertino_icons: ^1.0.8
+  flutter_markdown: ^0.7.4+3
+  flutter_highlight: ^0.7.0
+  intl: ^0.19.0
+  crypto: ^3.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
