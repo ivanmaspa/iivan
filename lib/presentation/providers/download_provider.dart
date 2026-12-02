@@ -12,14 +12,16 @@ import 'package:path/path.dart' as p;
 class ModelsHubState {
   final List<LocalModel> downloadedModels;
   final Map<String, DownloadProgress> activeDownloads;
-  final List<HfModelSearchResult> searchResults;
+  final List<HfModelSearchResult> catalogResults;
+  final HfCatalogCategory selectedCategory;
   final bool isSearching;
   final String? searchError;
 
   const ModelsHubState({
     this.downloadedModels = const [],
     this.activeDownloads = const {},
-    this.searchResults = const [],
+    this.catalogResults = const [],
+    this.selectedCategory = HfCatalogCategory.uncensored,
     this.isSearching = false,
     this.searchError,
   });
@@ -27,14 +29,16 @@ class ModelsHubState {
   ModelsHubState copyWith({
     List<LocalModel>? downloadedModels,
     Map<String, DownloadProgress>? activeDownloads,
-    List<HfModelSearchResult>? searchResults,
+    List<HfModelSearchResult>? catalogResults,
+    HfCatalogCategory? selectedCategory,
     bool? isSearching,
     String? searchError,
   }) {
     return ModelsHubState(
       downloadedModels: downloadedModels ?? this.downloadedModels,
       activeDownloads: activeDownloads ?? this.activeDownloads,
-      searchResults: searchResults ?? this.searchResults,
+      catalogResults: catalogResults ?? this.catalogResults,
+      selectedCategory: selectedCategory ?? this.selectedCategory,
       isSearching: isSearching ?? this.isSearching,
       searchError: searchError,
     );
@@ -48,13 +52,13 @@ class ModelsHubNotifier extends StateNotifier<ModelsHubState> {
 
   ModelsHubNotifier() : super(const ModelsHubState()) {
     refreshDownloadedModels();
+    loadCategory(HfCatalogCategory.uncensored);
   }
 
   HuggingFaceService get hfService => _hfService;
 
   Future<void> refreshDownloadedModels() async {
     final models = await _db.getDownloadedModels();
-    // Фильтруем удалённые с диска файлы
     final existing = <LocalModel>[];
     for (final m in models) {
       if (m.localPath != null && await File(m.localPath!).exists()) {
@@ -64,27 +68,45 @@ class ModelsHubNotifier extends StateNotifier<ModelsHubState> {
     state = state.copyWith(downloadedModels: existing);
   }
 
-  Future<void> searchHuggingFace(String query) async {
-    state = state.copyWith(isSearching: true, searchError: null);
+  Future<void> loadCategory(HfCatalogCategory category) async {
+    state = state.copyWith(
+      selectedCategory: category,
+      isSearching: true,
+      searchError: null,
+    );
     try {
-      final results = await _hfService.searchGgufModels(query);
-      state = state.copyWith(searchResults: results, isSearching: false);
+      final results = await _hfService.fetchCategoryCatalog(category);
+      state = state.copyWith(catalogResults: results, isSearching: false);
     } catch (e) {
       state = state.copyWith(isSearching: false, searchError: e.toString());
     }
   }
 
-  /// Скачивает модель (.gguf и опциональный mmproj) с поддержкой докачки (HTTP Range).
-  Future<void> startDownload(LocalModel model) async {
+  Future<void> searchHuggingFace(String query) async {
+    if (query.trim().isEmpty) {
+      await loadCategory(state.selectedCategory);
+      return;
+    }
+    state = state.copyWith(isSearching: true, searchError: null);
+    try {
+      final results = await _hfService.searchGgufModels(query);
+      state = state.copyWith(catalogResults: results, isSearching: false);
+    } catch (e) {
+      state = state.copyWith(isSearching: false, searchError: e.toString());
+    }
+  }
+
+  /// Скачивает модель по прямой ссылке или с Hugging Face с поддержкой докачки (HTTP Range).
+  Future<void> startDownload(LocalModel model, {String? directUrl}) async {
     String? mainPath;
     String? mmprojPath;
+    final url = directUrl ?? model.downloadUrl;
 
-    // 1. Основной GGUF
     await for (final progress in _downloadManager.downloadWithResume(
       taskId: model.id,
-      url: model.downloadUrl,
+      url: url,
       fileName: model.fileName,
-      expectedTotalBytes: model.sizeBytes,
+      expectedTotalBytes: model.sizeBytes > 0 ? model.sizeBytes : null,
     )) {
       final updatedMap = Map<String, DownloadProgress>.from(state.activeDownloads)
         ..[model.id] = progress;
@@ -98,8 +120,10 @@ class ModelsHubNotifier extends StateNotifier<ModelsHubState> {
       }
     }
 
-    // 2. Опциональный mmproj (для Vision-моделей)
-    if (mainPath != null && model.mmprojDownloadUrl != null && model.mmprojFileName != null) {
+    if (mainPath != null &&
+        directUrl == null &&
+        model.mmprojDownloadUrl != null &&
+        model.mmprojFileName != null) {
       await for (final progress in _downloadManager.downloadWithResume(
         taskId: model.id,
         url: model.mmprojDownloadUrl!,
@@ -121,9 +145,11 @@ class ModelsHubNotifier extends StateNotifier<ModelsHubState> {
     }
 
     if (mainPath != null) {
+      final actualSize = await File(mainPath).length();
       final saved = model.copyWith(
         localPath: mainPath,
         mmprojLocalPath: mmprojPath,
+        sizeBytes: actualSize,
       );
       await _db.upsertModel(saved);
       final updatedMap = Map<String, DownloadProgress>.from(state.activeDownloads)
@@ -137,7 +163,6 @@ class ModelsHubNotifier extends StateNotifier<ModelsHubState> {
     _downloadManager.pauseDownload(modelId);
   }
 
-  /// Импорт локального `.gguf` файла прямо из «Файлов» телефона.
   Future<LocalModel?> importLocalGguf() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.any,
@@ -145,8 +170,7 @@ class ModelsHubNotifier extends StateNotifier<ModelsHubState> {
     );
     if (result == null || result.files.isEmpty) return null;
 
-    final file = result.files.first;
-    final path = file.path;
+    final path = result.files.first.path;
     if (path == null || !path.toLowerCase().endsWith('.gguf')) return null;
 
     final size = await File(path).length();
