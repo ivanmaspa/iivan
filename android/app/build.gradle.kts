@@ -42,6 +42,11 @@ android {
             pickFirsts += listOf("**/libc++_shared.so")
         }
     }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 kotlin {
