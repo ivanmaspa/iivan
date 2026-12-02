@@ -64,7 +64,11 @@ jobs:
           pod install --repo-update
 
       - name: Build iOS Release (No Codesign)
-        run: flutter build ios --release --no-codesign
+        run: |
+          flutter build ios --release --no-codesign || (
+            flutter build ios --release --no-codesign --config-only
+            xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" CONFIGURATION_BUILD_DIR="$PWD/build/ios/iphoneos" build
+          )
 
       - name: Package IIvan-unsigned.ipa
         run: |
