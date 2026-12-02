@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:iivan/presentation/screens/chat_screen.dart';
 import 'package:iivan/presentation/screens/models_hub_screen.dart';
 import 'package:iivan/presentation/screens/settings_screen.dart';
+import 'package:iivan/presentation/widgets/liquid_glass.dart';
 
 class IIvanApp extends StatefulWidget {
   const IIvanApp({super.key});
@@ -23,13 +24,19 @@ class _IIvanAppState extends State<IIvanApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'ИИван (Beta)',
+      title: 'ИИван',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.dark,
       darkTheme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
-        colorSchemeSeed: Colors.teal,
+        scaffoldBackgroundColor: Colors.transparent,
+        colorSchemeSeed: const Color(0xFF00D2FF),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+        ),
       ),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -40,31 +47,18 @@ class _IIvanAppState extends State<IIvanApp> {
         Locale('ru', 'RU'),
         Locale('en', 'US'),
       ],
-      home: Scaffold(
-        body: IndexedStack(
-          index: _tabIndex,
-          children: _screens,
-        ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tabIndex,
-          onDestinationSelected: (i) => setState(() => _tabIndex = i),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.chat_bubble_outline),
-              selectedIcon: Icon(Icons.chat_bubble),
-              label: 'Чат',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.memory_outlined),
-              selectedIcon: Icon(Icons.memory),
-              label: 'Модели',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.tune_outlined),
-              selectedIcon: Icon(Icons.tune),
-              label: 'Настройки',
-            ),
-          ],
+      home: LiquidMeshBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          extendBody: true,
+          body: IndexedStack(
+            index: _tabIndex,
+            children: _screens,
+          ),
+          bottomNavigationBar: LiquidGlassNavBar(
+            currentIndex: _tabIndex,
+            onTap: (i) => setState(() => _tabIndex = i),
+          ),
         ),
       ),
     );
