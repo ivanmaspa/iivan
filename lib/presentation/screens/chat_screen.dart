@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:iivan/presentation/providers/chat_provider.dart';
 import 'package:iivan/presentation/providers/download_provider.dart';
+import 'package:iivan/presentation/widgets/liquid_glass.dart';
 import 'package:iivan/presentation/widgets/message_bubble.dart';
 import 'package:iivan/presentation/widgets/ram_warning_dialog.dart';
 
@@ -52,24 +53,30 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final notifier = ref.read(chatProvider.notifier);
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('ИИван (Beta)', style: TextStyle(fontSize: 16)),
+            const Text(
+              'ИИван',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
             Text(
               chatState.isModelLoading
                   ? 'Загрузка модели в память...'
                   : (chatState.selectedModel?.name ?? 'Модель не выбрана'),
-              style: Theme.of(context).textTheme.labelSmall,
+              style: const TextStyle(fontSize: 11, color: Color(0xFF7CF7FF)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
         actions: [
           if (hubState.downloadedModels.isNotEmpty)
             PopupMenuButton<String>(
-              icon: const Icon(Icons.swap_horiz),
-              tooltip: 'Быстро переключить модель',
+              icon: const Icon(Icons.swap_horiz_rounded),
+              tooltip: 'Переключить модель',
               onSelected: (modelId) async {
                 final model = hubState.downloadedModels
                     .firstWhere((m) => m.id == modelId);
@@ -97,12 +104,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ],
       ),
       drawer: Drawer(
+        backgroundColor: const Color(0xFF0A101D).withOpacity(0.92),
         child: SafeArea(
           child: Column(
             children: [
               ListTile(
                 title: const Text(
-                  'История чатов (SQLite)',
+                  'История чатов',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 trailing: IconButton(
@@ -146,25 +154,57 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       body: Column(
         children: [
           if (chatState.error != null)
-            MaterialBanner(
-              content: Text(chatState.error!),
-              backgroundColor: Colors.red.withOpacity(0.15),
-              actions: [
-                TextButton(
-                  onPressed: () => ref.invalidate(chatProvider),
-                  child: const Text('Скрыть'),
-                ),
-              ],
+            LiquidGlassContainer(
+              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              tintColor: Colors.redAccent,
+              borderRadius: 16,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      chatState.error!,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => ref.invalidate(chatProvider),
+                    child: const Text('OK'),
+                  ),
+                ],
+              ),
             ),
           Expanded(
             child: chatState.messages.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'Полностью локальный ИИ без облака и цензуры.\n'
-                        'Загрузите модель во вкладке «Модели» или прикрепите PDF / DOCX / код для локального RAG.',
-                        textAlign: TextAlign.center,
+                ? Center(
+                    child: LiquidGlassContainer(
+                      margin: const EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(20),
+                      borderRadius: 24,
+                      child: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.auto_awesome,
+                            size: 36,
+                            color: Color(0xFF7CF7FF),
+                          ),
+                          SizedBox(height: 12),
+                          Text(
+                            'ИИван — офлайн ИИ без цензуры',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          SizedBox(height: 8),
+                          Text(
+                            'Скачайте любую модель из живого каталога Hugging Face во вкладке «Модели» или прикрепите PDF / DOCX / код для локального поиска BM25.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 13, color: Colors.white70),
+                          ),
+                        ],
                       ),
                     ),
                   )
@@ -181,24 +221,37 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       return MessageBubble(
                         message: msg,
                         isLastAssistant: isLastAssistant,
-                        onRegenerate:
-                            isLastAssistant ? notifier.regenerateLastResponse : null,
+                        onRegenerate: isLastAssistant
+                            ? notifier.regenerateLastResponse
+                            : null,
                       );
                     },
                   ),
           ),
           if (chatState.attachedDocument != null)
-            Container(
+            Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              alignment: Alignment.centerLeft,
-              child: InputChip(
-                avatar: const Icon(Icons.description, size: 16),
-                label: Text(
-                  '${chatState.attachedDocument!.name} '
-                  '(${chatState.attachedDocument!.chunks.length} чанков)',
-                  style: const TextStyle(fontSize: 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: LiquidGlassPill(
+                  selected: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.description, size: 15),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${chatState.attachedDocument!.name} (${chatState.attachedDocument!.chunks.length} чанков)',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      const SizedBox(width: 6),
+                      GestureDetector(
+                        onTap: notifier.clearAttachment,
+                        child: const Icon(Icons.close, size: 15),
+                      ),
+                    ],
+                  ),
                 ),
-                onDeleted: notifier.clearAttachment,
               ),
             ),
           if (chatState.pendingImages.isNotEmpty)
@@ -213,7 +266,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       Padding(
                         padding: const EdgeInsets.only(right: 8, top: 4),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(10),
                           child: Image.file(
                             File(path),
                             width: 58,
@@ -238,24 +291,28 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 }).toList(),
               ),
             ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+          // Плавающий стеклянный инпут-бар над LiquidGlassNavBar
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 86),
+            child: LiquidGlassContainer(
+              borderRadius: 28,
+              blurSigma: 24,
+              variant: LiquidGlassVariant.frosted,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.attach_file),
+                    icon: const Icon(Icons.attach_file_rounded, size: 20),
                     tooltip: 'Документ (.pdf, .docx, .txt, код)',
                     onPressed: notifier.pickAndAttachDocument,
                   ),
                   IconButton(
-                    icon: const Icon(Icons.photo_outlined),
-                    tooltip: 'Фото (галерея)',
+                    icon: const Icon(Icons.photo_outlined, size: 20),
+                    tooltip: 'Галерея',
                     onPressed: () => notifier.pickImage(ImageSource.gallery),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.camera_alt_outlined),
+                    icon: const Icon(Icons.camera_alt_outlined, size: 20),
                     tooltip: 'Камера',
                     onPressed: () => notifier.pickImage(ImageSource.camera),
                   ),
@@ -267,23 +324,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
                       decoration: const InputDecoration(
-                        hintText: 'Запрос...',
-                        border: OutlineInputBorder(),
+                        hintText: 'Спросить ИИвана...',
+                        border: InputBorder.none,
                         isDense: true,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                   if (chatState.isGenerating)
                     IconButton.filled(
-                      style: IconButton.styleFrom(backgroundColor: Colors.red),
-                      icon: const Icon(Icons.stop),
+                      style: IconButton.styleFrom(backgroundColor: Colors.redAccent),
+                      icon: const Icon(Icons.stop_rounded),
                       tooltip: 'Стоп',
                       onPressed: notifier.stopGeneration,
                     )
                   else
                     IconButton.filled(
-                      icon: const Icon(Icons.send),
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFF00D2FF).withOpacity(0.85),
+                        foregroundColor: Colors.black,
+                      ),
+                      icon: const Icon(Icons.arrow_upward_rounded),
                       onPressed: _send,
                     ),
                 ],
