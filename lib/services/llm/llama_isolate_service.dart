@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:iivan/core/utils/gguf_metadata.dart';
 import 'package:iivan/data/models/generation_params.dart';
@@ -65,7 +66,12 @@ class LlamaIsolateService {
       ..nThreads = params.nThreads
       ..nThreadsBatch = params.nThreads
       ..nBatch = 512
-      ..flashAttention = params.flashAttention;
+      ..flashAttention = LlamaFlashAttnType.values.firstWhere(
+        (e) => e.name
+            .toLowerCase()
+            .contains(params.flashAttention ? 'enabled' : 'disabled'),
+        orElse: () => LlamaFlashAttnType.values.first,
+      );
 
     final samplerParams = SamplerParams()
       ..temp = params.temperature
@@ -159,7 +165,7 @@ class LlamaIsolateService {
     });
 
     if (imagePaths.isNotEmpty) {
-      final inputs = imagePaths.map((p) => LlamaImage.fromFile(p)).toList();
+      final inputs = imagePaths.map((p) => LlamaImage.fromFile(File(p))).toList();
       parent.sendPromptWithImages(formattedPrompt, inputs);
     } else {
       parent.sendPrompt(formattedPrompt);
