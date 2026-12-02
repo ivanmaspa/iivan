@@ -31,6 +31,10 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Generate Release Keystore (v1 + v2 signing)
+        run: |
+          keytool -genkeypair -v -keystore android/app/release.jks -storepass iivanbeta123 -keypass iivanbeta123 -alias iivan -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=IIvan, OU=Beta, O=IIvan, L=Moscow, S=Moscow, C=RU"
+
       - name: Build Release APK
         run: flutter build apk --release
 
