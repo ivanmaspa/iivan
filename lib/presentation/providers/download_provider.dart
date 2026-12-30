@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:iivan/core/utils/gguf_metadata.dart';
 import 'package:iivan/data/database/chat_database.dart';
 import 'package:iivan/data/models/local_model.dart';
 import 'package:iivan/services/downloader/download_manager.dart';
@@ -16,6 +17,7 @@ class ModelsHubState {
   final HfCatalogCategory selectedCategory;
   final bool isSearching;
   final String? searchError;
+  final String? downloadError;
 
   const ModelsHubState({
     this.downloadedModels = const [],
@@ -24,6 +26,7 @@ class ModelsHubState {
     this.selectedCategory = HfCatalogCategory.uncensored,
     this.isSearching = false,
     this.searchError,
+    this.downloadError,
   });
 
   ModelsHubState copyWith({
@@ -33,6 +36,8 @@ class ModelsHubState {
     HfCatalogCategory? selectedCategory,
     bool? isSearching,
     String? searchError,
+    String? downloadError,
+    bool clearDownloadError = false,
   }) {
     return ModelsHubState(
       downloadedModels: downloadedModels ?? this.downloadedModels,
@@ -41,6 +46,7 @@ class ModelsHubState {
       selectedCategory: selectedCategory ?? this.selectedCategory,
       isSearching: isSearching ?? this.isSearching,
       searchError: searchError,
+      downloadError: clearDownloadError ? null : downloadError,
     );
   }
 }
@@ -98,6 +104,7 @@ class ModelsHubNotifier extends StateNotifier<ModelsHubState> {
 
   /// Скачивает модель по прямой ссылке или с Hugging Face с поддержкой докачки (HTTP Range).
   Future<void> startDownload(LocalModel model, {String? directUrl}) async {
+    state = state.copyWith(clearDownloadError: true);
     String? mainPath;
     String? mmprojPath;
     final url = directUrl ?? model.downloadUrl;
@@ -145,6 +152,27 @@ class ModelsHubNotifier extends StateNotifier<ModelsHubState> {
     }
 
     if (mainPath != null) {
+      // Проверяем GGUF до сохранения в базу: LoRA, mmproj, сплиты и
+      // неподдерживаемые архитектуры не должны попадать в список моделей.
+      final header = await GgufMetadataReader().inspectFile(
+        mainPath,
+        fileName: model.fileName,
+      );
+      if (!header.isLoadableModel) {
+        await _downloadManager.deleteModelFile(model.fileName);
+        if (mmprojPath != null && model.mmprojFileName != null) {
+          await _downloadManager.deleteModelFile(model.mmprojFileName!);
+        }
+        final updatedMap =
+            Map<String, DownloadProgress>.from(state.activeDownloads)
+              ..remove(model.id);
+        state = state.copyWith(
+          activeDownloads: updatedMap,
+          downloadError: '${model.fileName}: ${header.validationError}',
+        );
+        return;
+      }
+
       final actualSize = await File(mainPath).length();
       final saved = model.copyWith(
         localPath: mainPath,
@@ -172,6 +200,14 @@ class ModelsHubNotifier extends StateNotifier<ModelsHubState> {
 
     final path = result.files.first.path;
     if (path == null || !path.toLowerCase().endsWith('.gguf')) return null;
+
+    final header = await GgufMetadataReader().inspectFile(path);
+    if (!header.isLoadableModel) {
+      state = state.copyWith(
+        downloadError: '${p.basename(path)}: ${header.validationError}',
+      );
+      return null;
+    }
 
     final size = await File(path).length();
     final name = p.basenameWithoutExtension(path);

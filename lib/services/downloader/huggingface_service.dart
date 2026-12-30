@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:iivan/core/utils/gguf_metadata.dart';
 import 'package:iivan/data/models/local_model.dart';
 
 enum HfCatalogCategory {
@@ -157,6 +158,13 @@ class HuggingFaceService {
       final lfs = map['lfs'] as Map<String, dynamic>?;
       final size = (lfs?['size'] as int?) ?? (map['size'] as int?) ?? 0;
       final isMmproj = path.toLowerCase().contains('mmproj');
+
+      // В каталогах Hugging Face рядом с моделями лежат LoRA-адаптеры,
+      // mmproj-проекторы и части сплитов — ИИван не может их загрузить
+      // как основную модель, поэтому сразу их не предлагаем.
+      if (!isMmproj && !GgufMetadataReader.isBaseModelFileName(path)) {
+        continue;
+      }
 
       files.add(
         HfRepoFile(

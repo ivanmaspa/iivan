@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:iivan/core/utils/gguf_metadata.dart';
 import 'package:iivan/core/utils/memory_guard.dart';
 import 'package:iivan/data/database/chat_database.dart';
 import 'package:iivan/data/models/chat_message.dart';
@@ -150,9 +151,25 @@ class ChatNotifier extends StateNotifier<ChatState> {
     );
   }
 
-  Future<void> loadModel(LocalModel model) async {
-    if (model.localPath == null) return;
+  Future<bool> loadModel(LocalModel model) async {
+    if (model.localPath == null) return false;
     state = state.copyWith(isModelLoading: true, error: null);
+
+    // Проверяем заголовок GGUF до запуска llama.cpp: адаптеры, mmproj,
+    // сплиты и неизвестные архитектуры дают понятную причину вместо
+    // «Could not load model».
+    final header = await GgufMetadataReader().inspectFile(
+      model.localPath!,
+      fileName: model.fileName,
+    );
+    if (!header.isLoadableModel) {
+      state = state.copyWith(
+        isModelLoading: false,
+        error: 'Неподходящий файл модели: ${header.validationError}',
+      );
+      return false;
+    }
+
     try {
       final params = _ref.read(settingsProvider);
       await _llama.loadModel(
@@ -161,11 +178,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
         params: params,
       );
       state = state.copyWith(selectedModel: model, isModelLoading: false);
+      return true;
     } catch (e) {
       state = state.copyWith(
         isModelLoading: false,
         error: 'Ошибка загрузки модели: $e',
       );
+      return false;
     }
   }
 

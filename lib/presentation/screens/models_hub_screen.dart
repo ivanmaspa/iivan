@@ -40,10 +40,16 @@ class _ModelsHubScreenState extends ConsumerState<ModelsHubScreen> {
     if (!mounted) return;
     final ok = await showRamWarningDialog(context, check);
     if (ok) {
-      await chatNotifier.loadModel(model);
+      final loaded = await chatNotifier.loadModel(model);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Модель «${model.name}» загружена')),
+          SnackBar(
+            content: Text(
+              loaded
+                  ? 'Модель «${model.name}» загружена'
+                  : chatNotifier.state.error ?? 'Не удалось загрузить модель',
+            ),
+          ),
         );
       }
     }
@@ -195,6 +201,14 @@ class _ModelsHubScreenState extends ConsumerState<ModelsHubScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<ModelsHubState>(modelsHubProvider, (_, next) {
+      final error = next.downloadError;
+      if (error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error)),
+        );
+      }
+    });
     final hubState = ref.watch(modelsHubProvider);
     final hubNotifier = ref.read(modelsHubProvider.notifier);
     final activeModelId = ref.watch(chatProvider).selectedModel?.id;
